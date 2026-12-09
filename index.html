@@ -75,7 +75,7 @@ body.zen .atmos.chrome,body.zen .deck.chrome{transform:translateY(14px)}
 .world[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c),0 0 22px -6px var(--c);font-weight:700}
 </style>
 <nav class="row worlds chrome" id="worlds" aria-label="Dünyalar">
-  <button class="world" type="button" data-w="0" aria-pressed="true" style="--c:#f0b64c"><i aria-hidden="true"></i>Altın Katedral</button>
+  <button class="world" type="button" data-w="0" aria-pressed="true" style="--c:#f0b64c"><i aria-hidden="true"></i>Fraktal Katedral</button>
   <button class="world" type="button" data-w="1" aria-pressed="false" style="--c:#bcd6f0"><i aria-hidden="true"></i>Cıva Küreleri</button>
   <button class="world" type="button" data-w="2" aria-pressed="false" style="--c:#ff48b6"><i aria-hidden="true"></i>4B Kristal Tünel</button>
   <button class="world" type="button" data-w="3" aria-pressed="false" style="--c:#4dfaa8"><i aria-hidden="true"></i>Kutup Fırtınası</button>
@@ -232,15 +232,21 @@ vec3 hueShift(vec3 c,float h){const vec3 k=vec3(.57735);float ca=cos(h*TAU),sa=s
 vec2 screen(){return (gl_FragCoord.xy*2.-uRes)/uRes.y-vec2(0.,uOff)+uShake;}
 `;
 
-/* 1 — Altın fraktal katedral: küre evirmeli katlama fraktalı. Kamera, sütun sıraları arasındaki
-   açık koridor ağında ilerler ve düğüm noktalarında döner (yol CPU'da hesaplanır). */
+/* 1 — Fraktal katedral: küre evirmeli katlama fraktalı. Üç biçim (nef, kabarcık, kafes) birbirine dönüşür,
+   renk teması değişir. Kamera açık koridor ağında üç boyutta ilerler (yol CPU'da hesaplanır). */
 const FS_CATHEDRAL=`
-uniform vec3 uCam,uCamF,uCamU;
-uniform float uS;
+uniform vec3 uCam,uCamF,uCamU,uForm,uColA,uColB,uColC;
+uniform float uS,uTw,uDet,uR,uRod,uFoc;
 vec4 orb;
+float trap(vec3 p){
+  float a=abs(p.y);
+  float b=abs(length(p)-uR);
+  float c=min(length(p.yz),min(length(p.xz),length(p.xy)))-uRod;
+  return dot(uForm,vec3(a,b,c));
+}
 float map(vec3 p){
-  p.y+=uRipple*.03*sin(p.z*8.+p.x*5.-uRipT*8.);
-  float sc=1.;
+  p+=uRipple*.02*sin(p.yzx*7.-uRipT*8.);
+  float sc=1.,d5=0.,ct=cos(uTw),st=sin(uTw);
   orb=vec4(1e3);
   for(int i=0;i<7;i++){
     p=-1.+2.*fract(.5*p+.5);
@@ -248,8 +254,10 @@ float map(vec3 p){
     orb=min(orb,vec4(abs(p),r2));
     float k=uS/r2;
     p*=k;sc*=k;
+    p.xz=vec2(ct*p.x-st*p.z,st*p.x+ct*p.z);
+    if(i==4)d5=trap(p)/sc;
   }
-  return .25*abs(p.y)/sc;
+  return .25*mix(d5,trap(p)/sc,uDet);
 }
 vec3 nrm(vec3 p,float e){
   vec2 k=vec2(1.,-1.);
@@ -262,27 +270,28 @@ void main(){
   f=normalize(f+r*uPtr.x*.6+uCamU*uPtr.y*.45);
   r=normalize(cross(f,uCamU));
   vec3 u=cross(r,f);
-  vec3 rd=normalize(uv.x*r+uv.y*u+(1.12-.36*uBurst-.1*uBass)*f);
+  vec3 rd=normalize(uv.x*r+uv.y*u+(uFoc-.3*uBurst-.08*uBass)*f);
   float t=.02,d=1.,st=0.;
   for(int i=0;i<72;i++){
     d=map(ro+rd*t);
     if(d<.0009*t||t>17.)break;
     t+=d*.95;st+=1.;
   }
-  vec3 L=normalize(vec3(.5,.9,-.3));
+  vec3 pale=mix(uColA,vec3(1.),.55);
+  vec3 hueC=.55+.45*cos(TAU*(uHue+vec3(0.,.33,.67)));
   float ahead=pow(max(dot(rd,uCamF),0.),9.);
-  vec3 fogC=vec3(.035,.011,.003)*(1.+uBass*.6+uBeat*.6)+vec3(1.,.55,.16)*ahead*(.14+.08*uLevel+.3*uBurst+.2*uBeat);
+  vec3 fogC=uColC*.035*(1.+uBass*.6+uBeat*.6)+mix(uColC,hueC,.35)*ahead*(.14+.08*uLevel+.3*uBurst+.2*uBeat);
   vec3 col=fogC;
   if(t<17.){
     vec3 pos=ro+rd*t;
     vec4 tr=orb;
     vec3 n=nrm(pos,.0009*t+.0004);
-    vec3 gold=vec3(1.,.68,.18),deep=vec3(.42,.15,.02),pale=vec3(1.,.92,.68);
     float tw=clamp(tr.w*1.6,0.,1.);
-    float band=smoothstep(.3,.7,.5+.5*sin(log(tr.w+.001)*9.));
-    vec3 alb=mix(deep,gold,.3+.7*band);
+    float lg=log(tr.w+.001);
+    float band=smoothstep(.3,.7,.5+.5*sin(lg*9.));
+    vec3 alb=mix(uColB,uColA,.3+.7*band);
     alb=mix(alb,pale,smoothstep(.25,.9,tr.z*1.5)*.4);
-    alb=hueShift(alb,(uHue-.5)*.07);
+    vec3 L=normalize(vec3(sin(uTime*.3)*.6,.75,cos(uTime*.3)*.6));
     float dif=clamp(dot(n,L),0.,1.);
     float bac=clamp(.5-.5*dot(n,L),0.,1.);
     float occ=clamp(map(pos+n*.04)/.04,0.,1.)*clamp(.3+.7*map(pos+n*.14)/.14,0.,1.);
@@ -291,19 +300,24 @@ void main(){
     float spe=pow(clamp(dot(rf,L),0.,1.),40.)+.35*pow(clamp(dot(rf,normalize(vec3(-.6,.3,.7))),0.,1.),18.);
     float fre=pow(1.-clamp(dot(n,-rd),0.,1.),3.);
     float win=smoothstep(.55,.95,sin(rf.y*7.+sin(rf.x*3.+rf.z*2.)*1.5));
-    vec3 env=mix(vec3(.05,.015,.004),vec3(.5,.27,.09),smoothstep(-.6,.8,rf.y))+vec3(1.6,1.15,.6)*win*smoothstep(-.2,.6,rf.y);
+    vec3 env=mix(uColB*.12,uColA*.5,smoothstep(-.6,.8,rf.y))+pale*1.5*win*smoothstep(-.2,.6,rf.y);
     float lamp=max(dot(n,-rd),0.)/(1.+t*t*.3);
-    col=alb*(.03+dif*.85+bac*.06+lamp*(.55+.3*uBass+.7*uBeat+.5*uBurst))*ao;
+    vec3 lampC=mix(uColA,hueC,.6);
+    col=alb*(.03+dif*.8+bac*.06)*ao;
+    col+=alb*lampC*lamp*(.5+.25*uBass+.9*uBeat+.6*uBurst)*ao;
     col+=alb*env*(.5+fre*.9)*ao;
     col+=pale*spe*2.2*ao;
     float vein=pow(clamp(1.-tw,0.,1.),9.);
-    col+=vec3(1.,.42,.1)*vein*(.3+1.2*uBass+3.2*uBurst+1.6*uBeat);
-    float wave=(.5+.5*sin(t*5.-uRipT*8.))*uRipple;
-    col+=alb*wave*wave*.5;
+    col+=mix(uColC,hueC,.4)*vein*(.3+1.2*uBass+3.2*uBurst+1.6*uBeat);
+    float ring=smoothstep(.05,0.,abs(fract(lg*1.43-uTravel*.07)-.5)-.015);
+    col+=mix(uColC,hueC,.5)*ring*(.12+.5*uLevel+1.6*uBeat+1.4*uBurst)*(.3+.7*ao);
+    float q=t-uRipT*7.;
+    col+=mix(pale,hueC,.6)*exp(-q*q*1.6)*uRipple*(.9*ao+.15);
     col=mix(fogC,col,exp(-.04*t*t));
   }
-  col+=vec3(1.,.5,.15)*pow(st/72.,2.5)*.14*(1.+uLevel);
-  col=tone(col*1.12);col=mix(col,col*col*(3.-2.*col),.7);
+  col+=uColC*pow(st/72.,2.5)*.14*(1.+uLevel);
+  col=tone(col*1.1);col=mix(col,col*col*(3.-2.*col),.7);
+  col=mix(vec3(dot(col,vec3(.299,.587,.114))),col,1.18);
   gl_FragColor=vec4(col,1.);
 }`;
 
@@ -569,37 +583,82 @@ const v={time:Math.random()*40,bend:0,burst:0,ripple:0,ripT:9,flash:0,hue:.5,hue
   travel:Math.random()*20,surge:0,size:1,sizeT:1,dir:[0,0],dirT:[0,0],spin:1,spinT:1,tilt:0,tiltT:0,
   orbit:Math.random()*6,blobT:Math.random()*40,ax:0,az:0,shake:[0,0]};
 let cur=0;
-/* Katedral kamerası: tek sayılı koordinatlardaki koridor ağında yürür. Fraktal her eksende 2 birimde
-   tekrarlandığı için konum hep (1,1,1) düğümünün çevresinde tutulur; köşeler Bézier ile yumuşatılır. */
-const cam={din:[0,0,1],dout:[0,0,1],u:Math.random(),turnReq:0,pos:[1,1,0],f:[0,0,1],up:[0,1,0],bank:0};
+/* Katedral kamerası: tek sayılı koordinatlardaki koridor ağında üç boyutta yürür. Fraktal her eksende
+   2 birimde tekrarlandığı için konum hep (1,1,1) düğümünün çevresinde tutulur; köşeler Bézier ile yumuşar.
+   Dikey kuyulara yalnızca zeminsiz biçimlerde (kabarcık, kafes) girilir. */
+const AXES=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+const cam={din:[0,0,1],dout:[0,0,1],u:Math.random(),turnReq:0,pos:[1,1,0],f:[0,0,1],up:[0,1,0],upB:[0,1,0],bank:0,roll:0,rollGoal:0};
+/* Biçim (nef / kabarcık / kafes), büküm, ayrıntı ve renk teması */
+const form={w:[1,0,0],t:0};
+let twist=0,twistT=0,det=1,detT=1,lastFormAt=0,lastThemeAt=0,formN=0;
+const THEMES=[
+  {a:[1,.68,.18],b:[.42,.15,.02],c:[1,.5,.14],hex:'#f0b64c',h:38,s:92},
+  {a:[.3,.95,.55],b:[.02,.26,.2],c:[.3,1,.6],hex:'#4fe08f',h:148,s:70},
+  {a:[.5,.72,1],b:[.05,.1,.42],c:[.3,.6,1],hex:'#6fa8ff',h:216,s:100},
+  {a:[1,.34,.36],b:[.4,.02,.1],c:[1,.25,.3],hex:'#ff5c66',h:356,s:100},
+  {a:[.82,.52,1],b:[.24,.06,.46],c:[.75,.35,1],hex:'#c58bff',h:270,s:100},
+  {a:[1,.58,.32],b:[.03,.3,.3],c:[.2,.9,.8],hex:'#ff9a5c',h:22,s:100},
+  {a:[.86,.94,1],b:[.2,.3,.44],c:[.5,.9,1],hex:'#cfe6ff',h:210,s:60}
+];
+const th={i:0,a:THEMES[0].a.slice(),b:THEMES[0].b.slice(),c:THEMES[0].c.slice()};
+function themeUI(){
+  const T=THEMES[th.i],W=WORLDS[0];W.accent=T.hex;W.h=T.h;W.s=T.s;
+  const chip=document.querySelector('#worlds .world[data-w="0"]');if(chip)chip.style.setProperty('--c',T.hex);
+  if(cur===0){document.documentElement.style.setProperty('--accent',T.hex);paint();}
+}
+function themeNext(){
+  const n=performance.now();if(n-lastThemeAt<9000)return;lastThemeAt=n;
+  th.i=(th.i+1)%THEMES.length;themeUI();
+}
+function formChange(){
+  const n=performance.now();if(n-lastFormAt<4200)return;lastFormAt=n;
+  const vert=cam.din[1]!==0||cam.dout[1]!==0;
+  const o=[0,1,2].filter(i=>i!==form.t&&!(vert&&i===0));
+  form.t=o[Math.floor(Math.random()*o.length)];
+  detT=[0,.55,1][Math.floor(Math.random()*3)];
+  if(++formN%2===0)themeNext();
+}
 function camNext(){
   const d=cam.dout;cam.din=d;
-  if(cam.turnReq>0||Math.random()<.14){
-    cam.turnReq=Math.max(0,cam.turnReq-1);
-    const sg=Math.random()<.5?1:-1;cam.dout=[d[2]*sg,0,-d[0]*sg];
-  }
+  const vertOK=form.t!==0&&form.w[0]<.02,vertNow=d[1]!==0;
+  let turn=cam.turnReq>0||Math.random()<.16;
+  if(vertNow&&(!vertOK||Math.random()<.5))turn=true;
+  if(!turn)return;
+  cam.turnReq=Math.max(0,cam.turnReq-1);
+  let o=AXES.filter(a=>a[0]*d[0]+a[1]*d[1]+a[2]*d[2]===0);
+  if(!vertOK||(!vertNow&&Math.random()<.5))o=o.filter(a=>a[1]===0);
+  if(o.length)cam.dout=o[Math.floor(Math.random()*o.length)];
 }
 function camStep(dist,dt){
   let left=dist,g=0;
   while(left>1e-6&&g++<6){
-    const u=cam.u,a=2*(1-u),b=2*u;
-    const sp=Math.hypot(a*cam.din[0]+b*cam.dout[0],a*cam.din[2]+b*cam.dout[2])||1e-3;
+    const u=cam.u,a=2*(1-u),b=2*u,di=cam.din,dn=cam.dout;
+    const sp=Math.hypot(a*di[0]+b*dn[0],a*di[1]+b*dn[1],a*di[2]+b*dn[2])||1e-3;
     const du=left/sp;
     if(u+du>=1){left-=(1-u)*sp;cam.u=0;camNext();}else{cam.u=u+du;left=0;}
   }
-  const u=cam.u,i=(1-u)*(1-u),o=u*u,di=cam.din,dn=cam.dout;
-  cam.pos[0]=1-i*di[0]+o*dn[0];cam.pos[1]=1+.06*Math.sin(v.time*.6);cam.pos[2]=1-i*di[2]+o*dn[2];
-  const ul=Math.min(1,u+.22);
-  let fx0=(1-ul)*di[0]+ul*dn[0],fz0=(1-ul)*di[2]+ul*dn[2];const fl=Math.hypot(fx0,fz0)||1;fx0/=fl;fz0/=fl;
-  const yaw=v.dir[0]*.38,cy=Math.cos(yaw),sy=Math.sin(yaw),pit=v.dir[1]*.2,cp=Math.cos(pit);
-  cam.f[0]=(fx0*cy-fz0*sy)*cp;cam.f[1]=Math.sin(pit);cam.f[2]=(fx0*sy+fz0*cy)*cp;
-  const turn=di[2]*dn[0]-di[0]*dn[2];
-  cam.bank+=(-turn*Math.sin(Math.PI*u)*.38-cam.bank)*(1-Math.exp(-dt*5));
-  const roll=cam.bank+.08*Math.sin(v.time*.5)+v.bend*.3*Math.sin(v.time*.8)*v.spin;
-  const rl=Math.hypot(cam.f[2],cam.f[0])||1,rx=-cam.f[2]/rl,rz=cam.f[0]/rl;
-  cam.up[0]=rx*Math.sin(roll);cam.up[1]=Math.cos(roll);cam.up[2]=rz*Math.sin(roll);
+  const u=cam.u,i=(1-u)*(1-u),o=u*u,di=cam.din,dn=cam.dout,ul=Math.min(1,u+.22);
+  let h0=(1-ul)*di[0]+ul*dn[0],h1=(1-ul)*di[1]+ul*dn[1],h2=(1-ul)*di[2]+ul*dn[2];
+  const hl=Math.hypot(h0,h1,h2)||1;h0/=hl;h1/=hl;h2/=hl;
+  /* taban "yukarı" vektörü yön boyunca taşınır; tırmanmıyorken dünya yukarısına geri döner */
+  const B=cam.upB,dp=B[0]*h0+B[1]*h1+B[2]*h2;B[0]-=h0*dp;B[1]-=h1*dp;B[2]-=h2*dp;
+  if(Math.abs(h1)<.5){const k=1-Math.exp(-dt*1.6);B[0]+=(-h0*h1-B[0])*k;B[1]+=(1-h1*h1-B[1])*k;B[2]+=(-h2*h1-B[2])*k;}
+  let bl=Math.hypot(B[0],B[1],B[2]);
+  if(bl<1e-4){B[0]=h1;B[1]=h2;B[2]=h0;const q=B[0]*h0+B[1]*h1+B[2]*h2;B[0]-=h0*q;B[1]-=h1*q;B[2]-=h2*q;bl=Math.hypot(B[0],B[1],B[2])||1;}
+  B[0]/=bl;B[1]/=bl;B[2]/=bl;
+  const r0=h1*B[2]-h2*B[1],r1=h2*B[0]-h0*B[2],r2=h0*B[1]-h1*B[0];
+  const yaw=v.dir[0]*.55,pit=v.dir[1]*.3;
+  let f0=h0+r0*yaw+B[0]*pit,f1=h1+r1*yaw+B[1]*pit,f2=h2+r2*yaw+B[2]*pit;const fl=Math.hypot(f0,f1,f2)||1;
+  cam.f[0]=f0/fl;cam.f[1]=f1/fl;cam.f[2]=f2/fl;
+  cam.bank+=(.6*(dn[0]*r0+dn[1]*r1+dn[2]*r2)*Math.sin(Math.PI*u)-cam.bank)*(1-Math.exp(-dt*5));
+  cam.roll+=(cam.rollGoal-cam.roll)*(1-Math.exp(-dt*2.6));
+  if(Math.abs(cam.roll)>60){const k=Math.round(cam.roll/(2*Math.PI))*2*Math.PI;cam.roll-=k;cam.rollGoal-=k;}
+  const roll=cam.bank+cam.roll+.08*Math.sin(v.time*.5)+v.bend*.3*Math.sin(v.time*.8)*v.spin,cr=Math.cos(roll),sr=Math.sin(roll);
+  cam.up[0]=B[0]*cr+r0*sr;cam.up[1]=B[1]*cr+r1*sr;cam.up[2]=B[2]*cr+r2*sr;
+  const bob=.05*Math.sin(v.time*.6);
+  cam.pos[0]=1-i*di[0]+o*dn[0]+B[0]*bob;cam.pos[1]=1-i*di[1]+o*dn[1]+B[1]*bob;cam.pos[2]=1-i*di[2]+o*dn[2]+B[2]*bob;
 }
-/* Yönetmen: yön ve boyut değişimleri. Akorlar, vuruşlar ve dokunuşlar tetikler. */
+/* Yönetmen: yön, boyut, biçim ve renk değişimleri. Akorlar, vuruşlar ve dokunuşlar tetikler. */
 let lastDirAt=0,lastSizeAt=0;
 function dirChange(){
   const n=performance.now();if(n-lastDirAt<650)return;lastDirAt=n;
@@ -607,6 +666,8 @@ function dirChange(){
   v.dirT[0]=Math.random()*2-1;v.dirT[1]=(Math.random()*2-1)*.7;
   if(Math.random()<.45)v.spinT=-v.spinT;
   v.tiltT=(Math.random()*2-1)*1.1;
+  twistT=(Math.random()*2-1)*.5;
+  if(!reduced&&Math.random()<.2)cam.rollGoal+=(Math.random()<.5?1:-1)*2*Math.PI;
 }
 function sizeChange(){
   const n=performance.now();if(n-lastSizeAt<1100)return;lastSizeAt=n;
@@ -614,11 +675,12 @@ function sizeChange(){
 }
 function fx(type,amt){
   amt=amt==null?1:amt;
-  if(type==='bend'){v.bend=Math.min(1,v.bend+amt*.75);if(amt>=.4)dirChange();if(amt>=.55)sizeChange();}
+  if(type==='bend'){v.bend=Math.min(1,v.bend+amt*.75);if(amt>=.4)dirChange();if(amt>=.55){sizeChange();formChange();}}
   else if(type==='burst'){v.burst=Math.min(1,v.burst+amt*.85);v.flash=Math.min(.3,v.flash+amt*.1);v.surge=Math.min(1.4,v.surge+amt*.5);}
   else if(type==='ripple'){v.ripple=Math.min(1,Math.max(v.ripple,amt));v.ripT=0;v.dirT[0]=clamp(v.dirT[0]+(Math.random()-.5)*.5*amt,-1,1);}
   else if(type==='flash'){v.flash=Math.min(.3,v.flash+amt*.16);v.surge=Math.min(1.4,v.surge+amt*.2);}
   else if(type==='spark')v.high=Math.min(1,v.high+amt*.5);
+  else if(type==='theme')themeNext();
 }
 const fxQ=[];
 function fxAt(type,amt,time){if(!ac||time<=ac.currentTime+.02)fx(type,amt);else fxQ.push({type,amt,time});}
@@ -698,7 +760,13 @@ function render(dt){
   gl.uniform1f(u.uTravel,v.travel);gl.uniform1f(u.uSize,v.size);gl.uniform1f(u.uSpin,v.spin);
   if(W.id==='cathedral'){
     gl.uniform3f(u.uCam,cam.pos[0],cam.pos[1],cam.pos[2]);gl.uniform3f(u.uCamF,cam.f[0],cam.f[1],cam.f[2]);gl.uniform3f(u.uCamU,cam.up[0],cam.up[1],cam.up[2]);
-    gl.uniform1f(u.uS,Math.min(1.58,1.1+(v.size-.75)*.55+.09*Math.max(v.bass,idle)+.12*v.burst+.07*v.bend));
+    const uS=Math.min(1.5,1.04+(v.size-.75)*.65+.05*Math.max(v.bass,idle)+.06*v.burst);
+    gl.uniform1f(u.uS,uS);gl.uniform1f(u.uTw,twist*form.w[0]);gl.uniform1f(u.uDet,det);
+    gl.uniform1f(u.uR,uS/clamp(.9+.1*Math.sin(v.time*.3)-.08*v.bass,.78,1));
+    gl.uniform1f(u.uRod,Math.min(.22,.09+.08*v.bass+.05*v.burst));
+    gl.uniform1f(u.uFoc,.82+(v.size-.75)*.9);
+    gl.uniform3f(u.uForm,form.w[0],form.w[1],form.w[2]);
+    gl.uniform3f(u.uColA,th.a[0],th.a[1],th.a[2]);gl.uniform3f(u.uColB,th.b[0],th.b[1],th.b[2]);gl.uniform3f(u.uColC,th.c[0],th.c[1],th.c[2]);
   }
   if(W.id==='mercury'){updBlobs();gl.uniform4fv(u.uBlob,blobs);gl.uniform1f(u.uK,blobK);gl.uniform1f(u.uBound,blobBound);
     gl.uniform1f(u.uOrbit,v.orbit);gl.uniform1f(u.uDist,5.4+.9*Math.sin(v.time*.13)-.7*v.burst-.5*(v.size-1));}
@@ -884,7 +952,7 @@ function drum(name,t,vel){
     const n=nz(t,1.8),lp=flt('lowpass',240),g=ac.createGain();env(g,t,vel*.7,1.5);n.connect(lp);lp.connect(g);g.connect(B.boom);
     const o=ac.createOscillator(),og=ac.createGain();o.frequency.setValueAtTime(58,t);o.frequency.exponentialRampToValueAtTime(31,t+1.2);
     env(og,t,vel*.8,1.6);o.connect(og);og.connect(B.boom);o.start(t);o.stop(t+1.9);
-    fxAt('burst',vel,t);fxAt('ripple',vel,t);
+    fxAt('burst',vel,t);fxAt('ripple',vel,t);fxAt('theme',1,t);
   }
 }
 function chord(ch,t,dur,vel,slow){ch.o.forEach((o,j)=>{vSpace(midiHz(mood.root+o),t+j*.012,vel,slow)(t+dur);});}
@@ -925,7 +993,7 @@ function analyse(dt){
   v.level=sm(v.level,clamp((b*.5+m+h)/2.4,0,1),20,3);
   const now=ac.currentTime,ext=extOn();
   if(b>bassAvg*1.3+.07&&now-lastBeat>.2){lastBeat=now;v.beat=1;beatN++;v.surge=Math.min(1.4,v.surge+.45);
-    if(beatN%4===0)dirChange();if(beatN%8===0)sizeChange();if(ext)fx('burst',.6);}
+    if(beatN%4===0)dirChange();if(beatN%8===0)sizeChange();if(beatN%16===0)formChange();if(ext)fx('burst',.6);}
   bassAvg+=(b-bassAvg)*(1-Math.exp(-dt*1.4));hiAvg+=(h-hiAvg)*(1-Math.exp(-dt*2));
   if(ext){
     if(h>hiAvg*1.5+.1&&now-lastHi>.4){lastHi=now;fx('ripple',.8);}
@@ -1230,11 +1298,15 @@ function frame(now){
   v.tilt+=(v.tiltT-v.tilt)*(1-Math.exp(-dt*1.2));
   v.orbit+=dt*(.1+.45*v.level+v.burst)*v.spin*sp;
   v.blobT+=dt*(.55+1.8*v.level+1.4*v.burst)*v.spin*sp;
+  {const kf=1-Math.exp(-dt*.9);let sum=0;for(let i=0;i<3;i++){form.w[i]+=((i===form.t?1:0)-form.w[i])*kf;sum+=form.w[i];}
+   for(let i=0;i<3;i++)form.w[i]/=sum;
+   twist+=(twistT-twist)*(1-Math.exp(-dt*.8));det+=(detT-det)*(1-Math.exp(-dt*.7));
+   const T=THEMES[th.i],kt=1-Math.exp(-dt*.8);for(let i=0;i<3;i++){th.a[i]+=(T.a[i]-th.a[i])*kt;th.b[i]+=(T.b[i]-th.b[i])*kt;th.c[i]+=(T.c[i]-th.c[i])*kt;}}
   camStep(dt*1.2*Math.min(drive*sp,3.2),dt);
   {const a=v.dir[0],d=dt*1.3*drive*sp;v.ax-=Math.sin(a)*d;v.az+=Math.cos(a)*d;}
   const sh=reduced?0:(.007*v.burst+.003*v.beat);v.shake[0]=(Math.random()-.5)*2*sh;v.shake[1]=(Math.random()-.5)*2*sh;
   v.rot4[0]+=dt*(.22+1.2*v.mid+1.8*v.bend)*v.spin;v.rot4[1]+=dt*(.17+.9*v.bass)*v.spin;v.rot4[2]+=dt*(.13+1.4*v.burst);v.rot4[3]+=dt*.09*v.spin;
-  if(!(ac&&A&&ac.state==='running')){idleT+=dt;if(idleT>3.4){idleT=0;idleN++;dirChange();v.surge=Math.min(1.4,v.surge+.7);if(idleN%2===0)sizeChange();}}
+  if(!(ac&&A&&ac.state==='running')){idleT+=dt;if(idleT>3.4){idleT=0;idleN++;dirChange();v.surge=Math.min(1.4,v.surge+.7);if(idleN%2===0)sizeChange();if(idleN%3===0)formChange();}}
   if(glOk&&!document.hidden){
     try{render(dt);}catch(e){console.error(e);glOk=false;}
     ema+=(Math.min(raw,100)-ema)*.08;
@@ -1251,7 +1323,7 @@ function start(data){
   const h=data&&typeof data==='object'?data:{};
   if(h.bank)st.bank=h.bank;
   if(['space','bass','crystal','drum'].indexOf(st.bank)>=0)bank=st.bank;
-  /* Açılış: Altın Katedral + Gece Yarısı Uzay İstasyonu. Müzik ilk dokunuşla başlar. */
+  /* Açılış: Fraktal Katedral + Gece Yarısı Uzay İstasyonu. Müzik ilk dokunuşla başlar. */
   setBank(bank);setWorld(h.world==null?0:h.world,true);
   const m=h.mode&&MODES[h.mode]?h.mode:'station';
   markMode(m);if(m!=='free'){mood=MODES[m].mood;pendingMode=m;paint();}
@@ -1262,7 +1334,7 @@ function start(data){
 const hot=window.claude&&window.claude.hot;
 try{if(hot&&hot.snapshot)hot.snapshot(()=>({world:cur,bank,mode:modeId}));}catch(e){}
 if(hot&&hot.ready)hot.ready(start);else start((hot&&hot.data)||{});
-window.__hs={setWorld,setBank,setMode,setZen,fx,v,cam,dirChange,sizeChange,get scale(){return scale;},get mode(){return modeId;},get pending(){return pendingMode;},get audioOn(){return !!ac;},get seqOn(){return seq.on;},lock(x){scale=x;locked=true;}};
+window.__hs={setWorld,setBank,setMode,setZen,fx,v,cam,form,th,THEMES,dirChange,sizeChange,formChange,themeNext,themeUI,setTwist(x){twist=twistT=x;},setDet(x){det=detT=x;},get scale(){return scale;},get mode(){return modeId;},get pending(){return pendingMode;},get audioOn(){return !!ac;},get seqOn(){return seq.on;},lock(x){scale=x;locked=true;}};
 })();
 </script>
 </body>

@@ -4,11 +4,11 @@ Sesle ve ışıkla oynanan kozmik enstrüman. Işıklı pedlere ve tuşlara bas�
 
 **Canlı:** https://erenciracioglu-dotcom.github.io/hypersynth-4d/
 
-![Dört dünya: Altın Katedral, Cıva Küreleri, 4B Kristal Tünel, Kutup Fırtınası](worlds.jpg)
+![Dört dünya: Fraktal Katedral, Cıva Küreleri, 4B Kristal Tünel, Kutup Fırtınası](worlds.jpg)
 
 ## Neler var
 
-- **Dört dünya:** sonsuz altın fraktal katedral, sıfır yerçekiminde birleşip ayrılan cıva küreleri, dönen hiperküp kesitlerinden oluşan 4B neon kristal tünel ve kozmik kutup ışığı fırtınası. Tek dokunuşla geçilir.
+- **Dört dünya:** biçimi ve rengi müzikle değişen sonsuz fraktal katedral (nef, kabarcık ve kafes biçimleri, yedi renk teması, üç boyutlu uçuş), sıfır yerçekiminde birleşip ayrılan cıva küreleri, dönen hiperküp kesitlerinden oluşan 4B neon kristal tünel ve kozmik kutup ışığı fırtınası. Tek dokunuşla geçilir.
 - **Dört enstrüman:** Uzay (akorlar ve uzun sesler), Bas, Kristal (çan ve arpejler), Ritim (davullar). Her birinde 8 ped ve 10 tuş var. Evrenin kendisine dokunup parmağını gezdirmek de süzülen bir ses çalar.
 - **Kendi sesin ya da müziğin:** Mikrofonu aç ya da "Şarkı aç" ile cihazından bir ses dosyası seç; evren sesin ve ritmin ile dans eder.
 - **Hazır atmosferler:** Gece Yarısı Uzay İstasyonu, Derin Meditasyon, Neon Rave 2099. Kendi kendine çalar, üstüne sen de çalabilirsin. "Yaslan" paneli gizler.
@@ -33,6 +33,6 @@ Mikrofon için tarayıcı izin ister. Dosyayı indirip çift tıklayarak da çal
 
 ## English
 
-A cosmic audio-visual instrument that runs in the browser. Glowing pads and keys play deep-space chords, cyberpunk bass, crystal bells and drums, and every note bends, bursts or ripples a raymarched 3D world: an endless golden fractal cathedral, merging mercury spheres in zero gravity, a 4D neon crystal tunnel made of rotating hypercube slices, and a cosmic aurora storm. The keys are scale-locked, so nothing sounds wrong. You can also let the worlds dance to your microphone or to a song file, lean back with three self-playing atmospheres, and record a video clip of what you make.
+A cosmic audio-visual instrument that runs in the browser. Glowing pads and keys play deep-space chords, cyberpunk bass, crystal bells and drums, and every note bends, bursts or ripples a raymarched 3D world: an endless fractal cathedral that keeps changing shape and colour, merging mercury spheres in zero gravity, a 4D neon crystal tunnel made of rotating hypercube slices, and a cosmic aurora storm. The keys are scale-locked, so nothing sounds wrong. You can also let the worlds dance to your microphone or to a song file, lean back with three self-playing atmospheres, and record a video clip of what you make.
 
 One HTML file, no dependencies. Built with Claude.
